@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Attendance Management System</title>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: system-ui, sans-serif;
+}
+
+:root {
+  --bg: linear-gradient(135deg, #667eea, #764ba2);
+  --app: #ffffff;
+  --text: #333;
+  --card: #f4f6fb;
+  --primary: #667eea;
+}
+
+body.dark {
+  --bg: linear-gradient(135deg, #111, #222);
+  --app: #1e1e1e;
+  --text: #f1f1f1;
+  --card: #2a2a2a;
+}
+
+body {
+  min-height: 100vh;
+  background: var(--bg);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 15px;
+  color: var(--text);
+}
+
+.app {
+  width: 100%;
+  max-width: 1000px;
+  background: var(--app);
+  padding: 20px;
+  border-radius: 14px;
+  box-shadow: 0 20px 35px rgba(0,0,0,0.25);
+}
+
+h1 {
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+/* Buttons */
+button {
+  padding: 8px 12px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.admin-btn { background: #4caf50; color: white; }
+.student-btn { background: #2196f3; color: white; }
+.dark-btn { background: #333; color: white; }
+.export-btn { background: #ff9800; color: white; }
+.save-btn { background: #673ab7; color: white; }
+
+/* Controls */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+/* Cards */
+.card {
+  background: var(--card);
+  padding: 14px;
+  border-radius: 10px;
+  margin-bottom: 14px;
+}
+
+input, select {
+  width: 100%;
+  padding: 6px;
+  margin-top: 6px;
+}
+
+/* Table */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+}
+
+th, td {
+  border: 1px solid #ccc;
+  padding: 6px;
+  text-align: center;
+}
+
+th {
+  background: var(--primary);
+  color: white;
+}
+
+.present { color: green; font-weight: bold; }
+.absent { color: red; font-weight: bold; }
+
+ul {
+  list-style: none;
+  padding-left: 0;
+}
+
+li {
+  padding: 6px 0;
+  border-bottom: 1px solid #ccc;
+}
+
+@media print {
+  button, input, select {
+    display: none !important;
+  }
+  body { background: white; }
+  .app { box-shadow: none; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+  <h1>Student Attendance Management System</h1>
+
+  <!-- CONTROLS -->
+  <div class="controls">
+    <button class="admin-btn" onclick="setRole('admin')">Admin View</button>
+    <button class="student-btn" onclick="setRole('student')">Student View</button>
+    <button class="dark-btn" onclick="toggleDark()">Dark Mode</button>
+    <button class="export-btn" onclick="exportCSV()">Export CSV</button>
+    <button class="export-btn" onclick="exportPDF()">Export PDF</button>
+  </div>
+
+  <!-- ADMIN PANEL -->
+  <div id="adminPanel">
+
+    <div class="card">
+      <h3>Add Student</h3>
+      <input id="rollInput" placeholder="Roll Number">
+      <input id="nameInput" placeholder="Student Name">
+      <input id="courseInput" placeholder="Course">
+
+      <select id="yearInput">
+        <option value="">Select Year</option>
+        <option value="1st Year">1st Year</option>
+        <option value="2nd Year">2nd Year</option>
+        <option value="3rd Year">3rd Year</option>
+        <option value="4th Year">4th Year</option>
+      </select>
+
+      <button class="save-btn" onclick="addStudent()">Add Student</button>
+    </div>
+
+    <div class="card">
+      <h3>Mark Attendance</h3>
+      <input type="date" id="attDate">
+
+      <table>
+        <thead>
+          <tr>
+            <th>Roll</th>
+            <th>Name</th>
+            <th>Course</th>
+            <th>Year</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="attendanceTable"></tbody>
+      </table>
+
+      <button class="save-btn" onclick="saveAttendance()">Save Attendance</button>
+    </div>
+
+  </div>
+
+  <!-- STUDENT PANEL -->
+  <div id="studentPanel" style="display:none">
+    <div class="card">
+      <h3>Attendance Records</h3>
+      <ul id="studentView"></ul>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let students = JSON.parse(localStorage.getItem("students")) || [];
+let records = JSON.parse(localStorage.getItem("attendance")) || {};
+
+/* Role switch */
+function setRole(role) {
+  adminPanel.style.display = role === "admin" ? "block" : "none";
+  studentPanel.style.display = role === "student" ? "block" : "none";
+  renderStudentView();
+}
+
+/* Dark mode */
+function toggleDark() {
+  document.body.classList.toggle("dark");
+}
+
+/* Add student */
+function addStudent() {
+  const roll = rollInput.value.trim();
+  const name = nameInput.value.trim();
+  const course = courseInput.value.trim();
+  const year = yearInput.value;
+
+  if (!roll || !name || !course || !year) {
+    return alert("Please fill all fields");
+  }
+
+  students.push({ roll, name, course, year });
+  localStorage.setItem("students", JSON.stringify(students));
+
+  rollInput.value = "";
+  nameInput.value = "";
+  courseInput.value = "";
+  yearInput.value = "";
+
+  renderAttendanceTable();
+}
+
+/* Render attendance table */
+function renderAttendanceTable() {
+  attendanceTable.innerHTML = "";
+
+  students.forEach((s, i) => {
+    const row = document.createElement("tr");
+    row.innerHTML = `
+      <td>${s.roll}</td>
+      <td>${s.name}</td>
+      <td>${s.course}</td>
+      <td>${s.year}</td>
+      <td>
+        <select id="status-${i}">
+          <option value="Present">Present</option>
+          <option value="Absent">Absent</option>
+        </select>
+      </td>
+    `;
+    attendanceTable.appendChild(row);
+  });
+}
+
+/* Save attendance */
+function saveAttendance() {
+  const date = attDate.value;
+  if (!date) return alert("Select a date");
+
+  records[date] = students.map((s, i) => ({
+    roll: s.roll,
+    name: s.name,
+    course: s.course,
+    year: s.year,
+    status: document.getElementById(`status-${i}`).value
+  }));
+
+  localStorage.setItem("attendance", JSON.stringify(records));
+  alert("Attendance saved");
+  renderStudentView();
+}
+
+/* Student view */
+function renderStudentView() {
+  studentView.innerHTML = "";
+
+  Object.keys(records).forEach(date => {
+    records[date].forEach(r => {
+      const li = document.createElement("li");
+      li.innerHTML = `
+        <strong>${r.roll}</strong> | ${r.name} | ${r.course} | ${r.year} | ${date} :
+        <span class="${r.status === "Present" ? "present" : "absent"}">
+          ${r.status}
+        </span>
+      `;
+      studentView.appendChild(li);
+    });
+  });
+}
+
+/* CSV export */
+function exportCSV() {
+  let csv = "Date,Roll,Name,Course,Year,Status\n";
+  Object.keys(records).forEach(date => {
+    records[date].forEach(r => {
+      csv += `${date},${r.roll},${r.name},${r.course},${r.year},${r.status}\n`;
+    });
+  });
+
+  const blob = new Blob([csv], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "attendance.csv";
+  a.click();
+}
+
+/* PDF export */
+function exportPDF() {
+  window.print();
+}
+
+/* Init */
+renderAttendanceTable();
+renderStudentView();
+</script>
+
+</body>
+</html>
+
